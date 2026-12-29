@@ -1,0 +1,37 @@
+name: Build Starfall DLL
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release x64
+        shell: pwsh
+        run: |
+          $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
+          $proj = Get-ChildItem -Filter *.vcxproj -Recurse | Select-Object -First 1
+          if ($sln) {
+            msbuild $sln.FullName /p:Configuration=Release /p:Platform=x64
+          } elseif ($proj) {
+            msbuild $proj.FullName /p:Configuration=Release /p:Platform=x64
+          } elseif (Test-Path "CMakeLists.txt") {
+            cmake -B build -A x64
+            cmake --build build --config Release
+          } else {
+            Write-Error "No .sln, .vcxproj, or CMakeLists.txt found. Check repo root files."
+            exit 1
+          }
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: Starfall-DLL
+          path: |
+            **/Release/*.dll
+            build/Release/*.dll
